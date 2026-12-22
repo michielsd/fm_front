@@ -16,14 +16,10 @@ defineProps<{
           {{ gemeenteNaam }}
         </p>
       </div>
-      <USkeleton class="size-8 rounded-md" />
+      <USkeleton class="h-8 w-36 rounded-md" />
     </div>
 
-    <div class="space-y-4 px-4 py-4">
-      <div class="flex flex-wrap gap-3">
-        <USkeleton class="h-9 min-w-64 flex-1 rounded-md" />
-        <USkeleton class="h-9 min-w-64 flex-1 rounded-md" />
-      </div>
+    <div class="space-y-3 px-4 py-4">
       <USkeleton class="h-80 w-full rounded-lg" />
       <p class="text-center text-xs text-muted">
         Grafiek laden…

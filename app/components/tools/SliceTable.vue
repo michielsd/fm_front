@@ -21,7 +21,34 @@ const props = defineProps<{
   emptyDescription: string
 }>()
 
+const route = useRoute()
 const selectorValues = ref<TableFilters>({})
+const handoffError = ref<string | null>(null)
+
+const conversationId = computed(() =>
+  typeof route.query.conversation === 'string' ? route.query.conversation : ''
+)
+
+const TOOL_BY_TABLE_ID = {
+  au_per_maatstaf: 'au-per-maatstaf',
+  cluster_totals: 'clustertotalen',
+  uitkeringen: 'uitkeringen'
+} as const
+
+const tool = computed(() =>
+  TOOL_BY_TABLE_ID[props.tableId as keyof typeof TOOL_BY_TABLE_ID] ?? 'clustertotalen'
+)
+
+function queryValue(field: string) {
+  const value = route.query[field]
+  return typeof value === 'string' ? value : ''
+}
+
+function selectorFromQuery(field: string, options: Record<string, string>) {
+  const requested = queryValue(field)
+  const values = Object.values(options)
+  return requested && values.includes(requested) ? requested : undefined
+}
 const selectorsInitialized = ref(false)
 
 const filters = computed<TableFilters>(() => ({
@@ -40,7 +67,7 @@ const filtersComplete = computed(() =>
   )
 )
 
-const { tables, pending, error, refresh } = useTables(filters)
+const { tables, pending, error } = useTables(filters)
 
 const selectedTable = computed(() =>
   tables.value.find(table => table.id === props.tableId) ?? null
@@ -71,7 +98,8 @@ watch(
       const defaults: TableFilters = {}
       for (const [field, definition] of Object.entries(table.selectors)) {
         const key = field as keyof TableFilters
-        const preferred = preferredSelectorValue(field, definition.options)
+        const fromQuery = selectorFromQuery(field, definition.options)
+        const preferred = fromQuery ?? preferredSelectorValue(field, definition.options)
         if (preferred) {
           defaults[key] = preferred
         }
@@ -92,7 +120,8 @@ watch(
       }
 
       if (!current || !validValues.includes(current)) {
-        next[key] = preferredSelectorValue(field, definition.options)
+        next[key] = selectorFromQuery(field, definition.options)
+          ?? preferredSelectorValue(field, definition.options)
         changed = true
       }
     }
@@ -107,7 +136,26 @@ const selectorFieldNames = computed(
   () => new Set(Object.keys(selectedTable.value?.selectors ?? {}))
 )
 
-const sortState = ref<SortState>(null)
+const sortState = ref<SortState>(
+  props.tableId === 'uitkeringen' ? { key: 'soort', direction: 'asc' } : null
+)
+
+const handoffParams = computed(() => {
+  if (!filtersComplete.value) {
+    return null
+  }
+  return {
+    gemeente: filters.value.gemeente ?? '',
+    circulaire: filters.value.circulaire ?? '',
+    jaar: filters.value.jaar ?? '',
+    prijzen_type: filters.value.prijzen_type ?? ''
+  }
+})
+
+const handoffTitle = computed(() => {
+  const naam = selectedTable.value?.name || props.title
+  return naam.slice(0, 120)
+})
 
 const displayedRows = computed(() => {
   const table = selectedTable.value
@@ -151,19 +199,28 @@ useSeoMeta({
       :description="description"
     >
       <template #links>
-        <UButton
-          icon="i-lucide-refresh-cw"
-          label="Vernieuwen"
-          color="neutral"
-          variant="outline"
-          :loading="pending"
-          @click="refresh()"
+        <ToolsChatHandoff
+          v-if="handoffParams"
+          :tool="tool"
+          :conversation-id="conversationId"
+          :ready="!pending"
+          :params="handoffParams"
+          :title="handoffTitle"
+          @error="handoffError = $event"
         />
       </template>
     </UPageHeader>
 
     <UPageBody>
       <div class="w-full space-y-4">
+        <UAlert
+          v-if="handoffError"
+          color="error"
+          variant="subtle"
+          title="Chat openen mislukt"
+          :description="handoffError"
+        />
+
         <UAlert
           v-if="error"
           color="error"
@@ -205,6 +262,13 @@ useSeoMeta({
               />
             </UFormField>
           </div>
+
+          <p
+            v-if="!conversationId"
+            class="text-sm text-muted"
+          >
+            Terug naar chat verschijnt als je de tool vanuit een gesprek opent en stuurt deze selectie daarheen. Analyseer in chat opent een nieuw gesprek.
+          </p>
 
           <UEmpty
             v-if="!pending && !filtersComplete"

@@ -37,4 +37,5 @@ export interface KengetallenWidgetSpec {
     type_raming: string[]
     begrotingen?: string[]
   }
+  selected_begrotingen?: string[]
 }

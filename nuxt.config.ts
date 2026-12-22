@@ -37,9 +37,7 @@ export default defineNuxtConfig({
       include: [
         'ai',
         '@unovis/ts',
-        '@unovis/vue',
-        '@vue/devtools-core',
-        '@vue/devtools-kit'
+        '@unovis/vue'
       ]
     }
   },

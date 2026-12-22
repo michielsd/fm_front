@@ -47,6 +47,14 @@ async function onLogout() {
         variant="ghost"
         size="xs"
       />
+
+      <UButton
+        to="/tekstanalyse"
+        label="Tekstanalyse"
+        color="neutral"
+        variant="ghost"
+        size="xs"
+      />
     </template>
 
     <template #right>

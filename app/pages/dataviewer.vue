@@ -192,25 +192,30 @@ useSeoMeta({
               v-for="selector in selectorEntries"
               :key="selector.field"
               :label="selector.label"
-              class="min-w-48 max-w-xs flex-1"
+              :class="selector.field === 'model'
+                ? 'min-w-80 max-w-lg flex-1'
+                : 'min-w-48 max-w-xs flex-1'"
             >
               <USelect
                 v-model="selectorValues[selector.field as keyof DataViewerFilters]"
                 :items="buildSelectorItems(selector.options)"
                 value-key="value"
                 label-key="label"
+                class="w-full"
+                :ui="selector.field === 'model' ? { content: 'min-w-fit' } : undefined"
               />
             </UFormField>
 
             <UFormField
               label="Records shown"
-              class="min-w-36 max-w-xs"
+              class="min-w-48 max-w-xs"
             >
               <USelect
                 v-model="selectorValues.limit"
                 :items="[...LIMIT_OPTIONS]"
                 value-key="value"
                 label-key="label"
+                class="w-full"
               />
             </UFormField>
           </div>

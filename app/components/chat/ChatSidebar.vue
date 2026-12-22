@@ -8,6 +8,7 @@ const {
   renameConversation
 } = useConversations()
 const { conversationId, isStreaming, stopStreaming, clearMessages } = useChatStream()
+const { resetSources } = useChatSources()
 
 const editingId = ref<string | null>(null)
 const draftTitle = ref('')
@@ -53,6 +54,7 @@ function startNewChat() {
     stopStreaming()
   }
   clearMessages()
+  resetSources()
   navigateTo('/chat')
 }
 

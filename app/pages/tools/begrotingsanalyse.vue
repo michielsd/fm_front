@@ -366,22 +366,28 @@ function onOverheadChange(value: string | undefined) {
   })
 }
 
-function analyseInChat() {
+const handoffParams = computed(() => {
   const params = resolvedParams.value
-  if (!conversationId.value || !params || pending.value) {
-    return
+  if (!params?.gemeente || !params.jaar || !params.verslagsoort || !params.circulaire) {
+    return null
   }
-  void router.push({
-    path: `/chat/${conversationId.value}`,
-    query: {
-      tool: 'begrotingsanalyse',
-      gemeente: params.gemeente,
-      jaar: params.jaar,
-      verslagsoort: params.verslagsoort,
-      circulaire: params.circulaire,
-      overhead: params.overhead ? '1' : '0'
-    }
-  })
+  return {
+    gemeente: params.gemeente,
+    jaar: params.jaar,
+    verslagsoort: params.verslagsoort,
+    circulaire: params.circulaire,
+    overhead: params.overhead ? '1' : '0'
+  }
+})
+
+const handoffTitle = computed(() => {
+  const params = resolvedParams.value
+  const name = options.value?.gemeente_naam || params?.gemeente || ''
+  return `Begrotingsanalyse ${name}`.trim()
+})
+
+function onHandoffError(message: string) {
+  error.value = message
 }
 
 onMounted(() => {
@@ -402,19 +408,14 @@ useSeoMeta({
       :description="pageDescription"
     >
       <template #links>
-        <UButton
-          v-if="conversationId"
-          :to="`/chat/${conversationId}`"
-          label="Terug naar chat"
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-arrow-left"
-        />
-        <UButton
-          label="Analyseer in chat"
-          icon="i-lucide-message-square"
-          :disabled="!conversationId || !resolvedParams || pending"
-          @click="analyseInChat"
+        <ToolsChatHandoff
+          v-if="handoffParams"
+          tool="begrotingsanalyse"
+          :conversation-id="conversationId"
+          :ready="!pending"
+          :params="handoffParams"
+          :title="handoffTitle"
+          @error="onHandoffError"
         />
       </template>
     </UPageHeader>
@@ -516,7 +517,7 @@ useSeoMeta({
           v-if="gemeenteItems.length > 0 && !conversationId"
           class="text-sm text-muted"
         >
-          Open de tool vanuit een gesprek om de analyse daar te laten samenvatten.
+          Terug naar chat verschijnt als je de tool vanuit een gesprek opent en stuurt deze selectie daarheen. Analyseer in chat opent een nieuw gesprek.
         </p>
 
         <USkeleton

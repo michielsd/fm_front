@@ -22,6 +22,8 @@ export interface ConversationMessage {
   role: 'user' | 'assistant'
   content: string
   widgets: unknown[]
+  sources?: string[]
+  sources_manual?: boolean
   created_at: string
 }
 

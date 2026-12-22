@@ -18,7 +18,10 @@ defineProps<{
     </template>
   </Suspense>
   <Suspense v-else-if="isKengetallenWidgetSpec(widget)">
-    <LazyChatKengetallenWidget :initial-spec="widget" />
+    <LazyChatKengetallenWidget
+      :spec="widget"
+      show-tool-link
+    />
     <template #fallback>
       <ChatKengetallenWidgetSkeleton
         :kengetal="widget.kengetal"
@@ -36,7 +39,10 @@ defineProps<{
     </template>
   </Suspense>
   <Suspense v-else-if="isDataTableWidgetSpec(widget)">
-    <LazyChatTableWidget :initial-spec="widget" />
+    <LazyChatTableWidget
+      :initial-spec="widget"
+      :show-tool-link="widget.id === 'au_per_maatstaf' || widget.id === 'cluster_totals' || widget.id === 'uitkeringen'"
+    />
     <template #fallback>
       <ChatTableWidgetSkeleton :name="widget.name" />
     </template>

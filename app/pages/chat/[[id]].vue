@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { isTextUIPart } from 'ai'
-import type { BegrotingsanalyseParams } from '~/types/begrotingsanalyse-widget'
 
 definePageMeta({
   layout: 'chat'
@@ -10,6 +9,7 @@ const route = useRoute()
 const router = useRouter()
 const input = ref('')
 const loadingConversation = ref(false)
+const promptRef = ref<{ $el?: HTMLElement } | null>(null)
 
 const {
   messages,
@@ -21,18 +21,87 @@ const {
   widgetsForMessage,
   hydrateConversation,
   sendMessage,
-  analyseBegrotingsanalyse,
+  analyseTool,
   stopStreaming,
   clearMessages
 } = useChatStream()
 
 const { fetchConversation } = useConversations()
+const {
+  selectedSources,
+  sourcesManual,
+  selectedTekstanalyseId,
+  selectedSamenvattingId,
+  selectedModel,
+  canSubmitSources,
+  loadSources,
+  applyKeywordSources,
+  restoreSources,
+  resetSources
+} = useChatSources()
 
 const hasMessages = computed(() => uiMessages.value.length > 0)
 const handoffStarted = ref(false)
 
 function queryValue(value: unknown) {
   return typeof value === 'string' ? value : ''
+}
+
+const TOOL_HANDOFFS = new Set([
+  'begrotingsanalyse',
+  'kengetallen',
+  'au-per-maatstaf',
+  'clustertotalen',
+  'uitkeringen'
+])
+
+function toolHandoffBody(tool: string) {
+  if (!TOOL_HANDOFFS.has(tool)) {
+    return null
+  }
+  const gemeente = queryValue(route.query.gemeente)
+  if (!gemeente) {
+    return null
+  }
+  if (tool === 'begrotingsanalyse') {
+    const jaar = queryValue(route.query.jaar)
+    const verslagsoort = queryValue(route.query.verslagsoort)
+    const circulaire = queryValue(route.query.circulaire)
+    if (!jaar || !verslagsoort || !circulaire) {
+      return null
+    }
+    return {
+      gemeente,
+      jaar,
+      verslagsoort,
+      circulaire,
+      overhead: route.query.overhead === '1' || route.query.overhead === 'true'
+    }
+  }
+  if (tool === 'kengetallen') {
+    const kengetal = queryValue(route.query.kengetal)
+    const begrotingen = queryValue(route.query.begrotingen)
+      .split(',')
+      .map(value => value.trim())
+      .filter(Boolean)
+    return {
+      gemeente,
+      ...(kengetal ? { kengetal } : {}),
+      ...(begrotingen.length > 0 ? { begrotingen } : {})
+    }
+  }
+  const circulaire = queryValue(route.query.circulaire)
+  const jaar = queryValue(route.query.jaar)
+  const prijzenType = queryValue(route.query.prijzen_type)
+  if (!circulaire || !jaar || !prijzenType) {
+    return null
+  }
+  return {
+    gemeente,
+    circulaire,
+    jaar,
+    prijzen_type: prijzenType
+  }
 }
 
 const greeting = computed(() => {
@@ -48,28 +117,29 @@ const greeting = computed(() => {
 
 const quickChats = [
   {
-    label: 'Wat is de structurele exploitatieruimte van Amsterdam in 2025?',
+    label: 'Wat is de financiële positie van ...',
+    prompt: 'Wat is de financiële positie van ',
     icon: 'i-lucide-building-2'
   },
   {
-    label: 'Welke kengetallen zijn beschikbaar voor Utrecht?',
+    label: 'Geef een begrotingsanalyse voor ...',
+    prompt: 'Geef een begrotingsanalyse voor ',
     icon: 'i-lucide-list'
   },
   {
-    label: 'Vergelijk begrotingscijfers van Rotterdam en Den Haag',
+    label: 'Wat is de AU per maatstaf voor ...',
+    prompt: 'Wat is de AU per maatstaf voor ',
     icon: 'i-lucide-git-compare'
   },
   {
-    label: 'Leg het verschil uit tussen begroting en jaar',
+    label: 'Wat is de grondexploitatie van ...',
+    prompt: 'Wat is de grondexploitatie van ',
     icon: 'i-lucide-help-circle'
   },
   {
-    label: 'Toon de clustertotalen voor Eindhoven',
+    label: 'Toon de clustertotalen voor ...',
+    prompt: 'Toon de clustertotalen voor ',
     icon: 'i-lucide-calculator'
-  },
-  {
-    label: 'Welke databronnen kun je raadplegen?',
-    icon: 'i-lucide-database'
   }
 ]
 
@@ -90,6 +160,7 @@ watch(
     if (!nextId) {
       if (!isStreaming.value) {
         clearMessages()
+        resetSources()
       }
       return
     }
@@ -103,6 +174,8 @@ watch(
     try {
       const detail = await fetchConversation(nextId)
       hydrateConversation(detail)
+      const lastUser = [...detail.messages].reverse().find(message => message.role === 'user')
+      restoreSources(lastUser?.sources ?? [])
     } catch {
       clearMessages()
       await router.replace('/chat')
@@ -124,26 +197,16 @@ watch(
     if (!import.meta.client || handoffStarted.value || state.loading) {
       return
     }
-    if (state.tool !== 'begrotingsanalyse' || !state.routeId || state.id !== state.routeId) {
+    if (!state.routeId || state.id !== state.routeId) {
       return
     }
-    const gemeente = queryValue(route.query.gemeente)
-    const jaar = queryValue(route.query.jaar)
-    const verslagsoort = queryValue(route.query.verslagsoort)
-    const circulaire = queryValue(route.query.circulaire)
-    if (!gemeente || !jaar || !verslagsoort || !circulaire) {
+    const body = toolHandoffBody(state.tool)
+    if (!body) {
       return
-    }
-    const params: BegrotingsanalyseParams = {
-      gemeente,
-      jaar,
-      verslagsoort,
-      circulaire,
-      overhead: route.query.overhead === '1' || route.query.overhead === 'true'
     }
     handoffStarted.value = true
     await router.replace({ path: `/chat/${state.routeId}` })
-    await analyseBegrotingsanalyse(params)
+    await analyseTool(state.tool, body)
   },
   { immediate: true }
 )
@@ -155,26 +218,69 @@ watch(conversationId, (id) => {
   }
 })
 
-async function submitPrompt(prompt?: string) {
-  const message = (prompt ?? input.value).trim()
-  if (!message || isStreaming.value) {
+async function submitPrompt() {
+  const message = input.value.trim()
+  if (!message || isStreaming.value || !canSubmitSources.value) {
     return
   }
 
+  const sources = [...selectedSources.value]
+  const manual = sourcesManual.value
+  const tekstanalyseId = sources.includes('tekstanalyse') ? selectedTekstanalyseId.value : null
+  const samenvattingId = sources.includes('tekstanalyse') ? selectedSamenvattingId.value : null
+  const sending = sendMessage({
+    message,
+    sources,
+    sourcesManual: manual,
+    tekstanalyseId,
+    samenvattingId,
+    model: selectedModel.value
+  })
   input.value = ''
-  await sendMessage({ message })
+  await sending
 }
 
 function onSubmit() {
   submitPrompt()
 }
 
+function fillPrompt(prompt: string) {
+  resetSources()
+  input.value = prompt
+  nextTick(() => {
+    const textarea = promptRef.value?.$el?.querySelector('textarea')
+    if (!textarea) {
+      return
+    }
+    textarea.focus()
+    const cursor = textarea.value.length
+    textarea.setSelectionRange(cursor, cursor)
+  })
+}
+
 function startNewChat() {
   stopStreaming()
   clearMessages()
   input.value = ''
+  resetSources()
   router.push('/chat')
 }
+
+watch(input, (value) => {
+  if (hasMessages.value) {
+    return
+  }
+  if (!value.trim()) {
+    resetSources()
+    return
+  }
+  applyKeywordSources(value)
+})
+
+onMounted(async () => {
+  await loadSources()
+  applyKeywordSources(input.value)
+})
 
 defineShortcuts({
   meta_o: startNewChat
@@ -220,6 +326,7 @@ useSeoMeta({
         </p>
 
         <UChatPrompt
+          ref="promptRef"
           v-model="input"
           :status="status"
           :error="chatError"
@@ -231,8 +338,10 @@ useSeoMeta({
           @submit="onSubmit"
         >
           <template #footer>
+            <ChatSourceSelector />
             <UChatPromptSubmit
               :status="status"
+              :disabled="!canSubmitSources"
               color="neutral"
               size="sm"
               @stop="stopStreaming()"
@@ -250,7 +359,7 @@ useSeoMeta({
             color="neutral"
             variant="outline"
             class="rounded-full"
-            @click="submitPrompt(quickChat.label)"
+            @click="fillPrompt(quickChat.prompt)"
           />
         </div>
       </UContainer>
@@ -312,8 +421,10 @@ useSeoMeta({
           @submit="onSubmit"
         >
           <template #footer>
+            <ChatSourceSelector />
             <UChatPromptSubmit
               :status="status"
+              :disabled="!canSubmitSources"
               color="neutral"
               size="sm"
               @stop="stopStreaming()"

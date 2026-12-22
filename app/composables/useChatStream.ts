@@ -1,5 +1,4 @@
 import type { ChatStatus, UIMessage } from 'ai'
-import type { BegrotingsanalyseParams } from '~/types/begrotingsanalyse-widget'
 import type { ChatWidgetSpec, ConversationDetail } from '~/types/chat'
 import { stripMarkdownImages } from '~/utils/chatText'
 import { isBegrotingsanalyseChartSpec, cloneBegrotingsanalyseChartSpec } from '~/utils/begrotingsanalyseChart'
@@ -38,6 +37,11 @@ function cloneChatWidgetSpec(spec: ChatWidgetSpec): ChatWidgetSpec {
 
 export interface ChatRequest {
   message: string
+  sources: string[]
+  sourcesManual?: boolean
+  tekstanalyseId?: number | null
+  samenvattingId?: number | null
+  model?: string
 }
 
 interface StreamEvent {
@@ -259,7 +263,7 @@ export function useChatStream() {
   }
 
   async function sendMessage(request: ChatRequest) {
-    if (isStreaming.value || !request.message.trim()) {
+    if (isStreaming.value || !request.message.trim() || request.sources.length === 0) {
       return
     }
 
@@ -287,7 +291,12 @@ export function useChatStream() {
         },
         body: JSON.stringify({
           message: request.message.trim(),
-          conversation_id: conversationId.value
+          conversation_id: conversationId.value,
+          sources: request.sources,
+          sources_manual: Boolean(request.sourcesManual),
+          ...(request.tekstanalyseId != null ? { tekstanalyse_id: request.tekstanalyseId } : {}),
+          ...(request.samenvattingId != null ? { samenvatting_id: request.samenvattingId } : {}),
+          ...(request.model ? { model: request.model } : {})
         }),
         signal: abortController.signal
       })
@@ -335,7 +344,7 @@ export function useChatStream() {
     }
   }
 
-  async function analyseBegrotingsanalyse(params: BegrotingsanalyseParams) {
+  async function analyseTool(tool: string, body: Record<string, unknown>) {
     if (isStreaming.value || !conversationId.value) {
       return
     }
@@ -348,19 +357,13 @@ export function useChatStream() {
 
     try {
       const response = await apiFetch(
-        `${config.public.apiBase}/api/conversations/${conversationId.value}/tools/begrotingsanalyse/`,
+        `${config.public.apiBase}/api/conversations/${conversationId.value}/tools/${tool}/`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            gemeente: params.gemeente,
-            jaar: params.jaar,
-            verslagsoort: params.verslagsoort,
-            circulaire: params.circulaire,
-            overhead: params.overhead
-          }),
+          body: JSON.stringify(body),
           signal: abortController.signal
         }
       )
@@ -444,7 +447,7 @@ export function useChatStream() {
     widgetsForMessage,
     hydrateConversation,
     sendMessage,
-    analyseBegrotingsanalyse,
+    analyseTool,
     stopStreaming,
     clearMessages
   }

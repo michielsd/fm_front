@@ -136,6 +136,8 @@ function compareMaybeNumber(a: unknown, b: unknown, direction: SortDirection): n
   return direction === 'asc' ? cmp : -cmp
 }
 
+const SOORT_RANK: Record<string, number> = { DU: 0, IU: 1, Overig: 2 }
+
 function stableSort<T>(items: T[], compare: (a: T, b: T) => number): T[] {
   return items
     .map((item, index) => ({ item, index }))
@@ -183,6 +185,17 @@ export function sortTableRows(
     })
   }
 
+  if (tableId === 'uitkeringen') {
+    return stableSort(rows, (a, b) => {
+      const aRank = SOORT_RANK[String(a.soort ?? '')] ?? 99
+      const bRank = SOORT_RANK[String(b.soort ?? '')] ?? 99
+      if (aRank !== bRank) {
+        return aRank - bRank
+      }
+      return String(a.uitkering ?? '').localeCompare(String(b.uitkering ?? ''), 'nl')
+    })
+  }
+
   return rows
 }
 
@@ -193,13 +206,19 @@ const COLUMN_LABELS: Record<string, string> = {
   'product': 'Product',
   'product_met_uitkeringsfactor': 'Product met uitkeringsfactor',
   'cluster': 'Cluster',
-  'totaal GF': 'Totaal GF'
+  'totaal GF': 'Totaal GF',
+  'soort': 'Soort',
+  'uitkering': 'Uitkering',
+  'bedrag': 'Bedrag'
 }
 
 export const TABLE_FILTER_FIELDS = ['gemeente', 'circulaire', 'jaar', 'prijzen_type'] as const
 
 export function tableShowsFilters(tableId: string | undefined) {
-  return tableId !== 'au_per_maatstaf' && tableId !== 'rekenmodel' && tableId !== 'cluster_totals'
+  return tableId !== 'au_per_maatstaf'
+    && tableId !== 'rekenmodel'
+    && tableId !== 'cluster_totals'
+    && tableId !== 'uitkeringen'
 }
 
 export function columnLabel(key: string) {

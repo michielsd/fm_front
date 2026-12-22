@@ -7,6 +7,12 @@ const tools = [
     icon: 'i-lucide-chart-column'
   },
   {
+    name: 'Kengetallen',
+    description: 'Bekijk een kengetal als grafiek en tabel, en filter op gemeente, kengetal en begroting.',
+    to: '/tools/kengetallen',
+    icon: 'i-lucide-chart-line'
+  },
+  {
     name: 'AU per maatstaf',
     description: 'Bekijk de algemene uitkering per maatstaf.',
     to: '/tools/au-per-maatstaf',
@@ -17,6 +23,18 @@ const tools = [
     description: 'Bekijk de gemeentefondstotalen per cluster.',
     to: '/tools/clustertotalen',
     icon: 'i-lucide-table-2'
+  },
+  {
+    name: 'AU-vergelijking',
+    description: 'Vergelijk de algemene uitkering per cluster tussen twee circulaires.',
+    to: '/tools/au-vergelijking',
+    icon: 'i-lucide-git-compare'
+  },
+  {
+    name: 'Uitkeringen',
+    description: 'Bekijk decentralisatie-uitkeringen, integratie-uitkeringen en overige uitkeringen. Sorteer op DU, IU en overig.',
+    to: '/tools/uitkeringen',
+    icon: 'i-lucide-receipt'
   }
 ]
 

@@ -18,10 +18,15 @@ import {
 
 const props = defineProps<{
   initialSpec: DataTableWidgetSpec
+  showToolLink?: boolean
 }>()
 
+const { conversationId } = useChatStream()
+
 const { spec, filters, pending, error } = useChatTable(props.initialSpec)
-const sortState = ref<SortState>(null)
+const sortState = ref<SortState>(
+  props.initialSpec.id === 'uitkeringen' ? { key: 'soort', direction: 'asc' } : null
+)
 
 const selectorEntries = computed(() => {
   if (!tableShowsFilters(spec.value.id)) {
@@ -57,6 +62,32 @@ const displayedRows = computed(() =>
   sortTableRows(spec.value.id, spec.value.rows ?? [], sortState.value)
 )
 
+const toolTo = computed(() => {
+  if (!props.showToolLink || !filtersComplete.value) {
+    return ''
+  }
+  const path = spec.value.id === 'au_per_maatstaf'
+    ? '/tools/au-per-maatstaf'
+    : spec.value.id === 'cluster_totals'
+      ? '/tools/clustertotalen'
+      : spec.value.id === 'uitkeringen'
+        ? '/tools/uitkeringen'
+        : ''
+  if (!path) {
+    return ''
+  }
+  const query = new URLSearchParams({
+    gemeente: filters.value.gemeente ?? '',
+    circulaire: filters.value.circulaire ?? '',
+    jaar: filters.value.jaar ?? '',
+    prijzen_type: filters.value.prijzen_type ?? ''
+  })
+  if (conversationId.value) {
+    query.set('conversation', conversationId.value)
+  }
+  return `${path}?${query.toString()}`
+})
+
 const columns = computed<TableColumn<Record<string, unknown>>[]>(() =>
   tableColumnKeys(displayedRows.value, selectorFieldNames.value).map(key => ({
     accessorKey: key,
@@ -80,10 +111,16 @@ const columns = computed<TableColumn<Record<string, unknown>>[]>(() =>
 
 <template>
   <div class="overflow-hidden rounded-xl border border-default bg-elevated/40">
-    <div class="border-b border-default px-4 py-3">
+    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-default px-4 py-3">
       <p class="font-medium text-highlighted">
         {{ spec.name }}
       </p>
+      <UButton
+        v-if="toolTo"
+        :to="toolTo"
+        icon="i-lucide-sliders-horizontal"
+        label="Open in de tool"
+      />
     </div>
 
     <div class="space-y-4 px-4 py-4">
