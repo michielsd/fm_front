@@ -213,6 +213,17 @@ function latestId(payload: SetDetail) {
   return payload.summaries[payload.summaries.length - 1]?.id ?? payload.summary.id
 }
 
+function emptyDraft(): ChildDraft {
+  return {
+    name: '',
+    instruction: '',
+    source: 'snippets',
+    summary_model: '',
+    reviews_id: null,
+    limit: ''
+  }
+}
+
 function draftFrom(child: SummaryDetail | SummaryBrief): ChildDraft {
   return {
     name: child.name,
@@ -222,6 +233,14 @@ function draftFrom(child: SummaryDetail | SummaryBrief): ChildDraft {
     reviews_id: child.reviews_id,
     limit: drafts.value[child.id]?.limit ?? ''
   }
+}
+
+function draftOf(id: number): ChildDraft {
+  return drafts.value[id] ?? emptyDraft()
+}
+
+function childOf(id: number): SummaryDetail {
+  return childDetails.value[id] ?? emptySummary()
 }
 
 function applySet(payload: SetDetail, openId?: number | null) {
@@ -867,7 +886,7 @@ useSeoMeta({
                 class="min-w-72 flex-1"
               >
                 <USelect
-                  v-model="fragmentQueryId"
+                  v-model.nullable="fragmentQueryId"
                   :items="fragmentItems"
                   value-key="value"
                   label-key="label"
@@ -927,7 +946,7 @@ useSeoMeta({
               >
                 <UFormField :label="item.kind === 'check' ? 'Naam van deze controle' : 'Naam van deze samenvatting'">
                   <UInput
-                    v-model="drafts[item.id].name"
+                    v-model="draftOf(item.id).name"
                     class="w-full"
                     maxlength="160"
                   />
@@ -936,7 +955,7 @@ useSeoMeta({
                 <template v-if="item.kind === 'summary'">
                   <UFormField label="Instructie">
                     <UTextarea
-                      v-model="drafts[item.id].instruction"
+                      v-model="draftOf(item.id).instruction"
                       :rows="5"
                       class="w-full"
                       placeholder="Wat moet er per gemeente uit de tekst worden gehaald?"
@@ -948,7 +967,7 @@ useSeoMeta({
                       class="min-w-56 flex-1"
                     >
                       <USelect
-                        v-model="drafts[item.id].source"
+                        v-model="draftOf(item.id).source"
                         :items="SOURCE_ITEMS"
                         value-key="value"
                         label-key="label"
@@ -960,7 +979,7 @@ useSeoMeta({
                       class="min-w-56 flex-1"
                     >
                       <USelect
-                        v-model="drafts[item.id].summary_model"
+                        v-model="draftOf(item.id).summary_model"
                         :items="modelItems"
                         value-key="value"
                         label-key="label"
@@ -987,7 +1006,7 @@ useSeoMeta({
                       class="min-w-56 flex-1"
                     >
                       <USelect
-                        v-model="drafts[item.id].reviews_id"
+                        v-model.nullable="draftOf(item.id).reviews_id"
                         :items="summaryChoices"
                         value-key="value"
                         label-key="label"
@@ -1000,7 +1019,7 @@ useSeoMeta({
                       class="min-w-56 flex-1"
                     >
                       <USelect
-                        v-model="drafts[item.id].summary_model"
+                        v-model="draftOf(item.id).summary_model"
                         :items="modelItems"
                         value-key="value"
                         label-key="label"
@@ -1035,26 +1054,26 @@ useSeoMeta({
                   v-if="item.kind === 'summary'"
                   class="text-sm text-muted"
                 >
-                  {{ childDetails[item.id].counts.hits }} gemeenten,
-                  {{ childDetails[item.id].counts.ready }} samengevat,
-                  {{ childDetails[item.id].counts.stale }} verouderd,
-                  {{ childDetails[item.id].counts.failed }} mislukt,
-                  {{ childDetails[item.id].counts.pending }} nog niet samengevat
-                  <template v-if="childDetails[item.id].source === 'snippets'">
-                    , {{ childDetails[item.id].counts.misses }} met tekst zonder treffer
+                  {{ childOf(item.id).counts.hits }} gemeenten,
+                  {{ childOf(item.id).counts.ready }} samengevat,
+                  {{ childOf(item.id).counts.stale }} verouderd,
+                  {{ childOf(item.id).counts.failed }} mislukt,
+                  {{ childOf(item.id).counts.pending }} nog niet samengevat
+                  <template v-if="childOf(item.id).source === 'snippets'">
+                    , {{ childOf(item.id).counts.misses }} met tekst zonder treffer
                   </template>
-                  , {{ childDetails[item.id].counts.missing }} zonder opgeslagen tekst.
+                  , {{ childOf(item.id).counts.missing }} zonder opgeslagen tekst.
                 </p>
                 <p
                   v-else
                   class="text-sm text-muted"
                 >
-                  {{ childDetails[item.id].counts.hits }} samenvattingen om na te kijken,
-                  {{ childDetails[item.id].counts.ready }} gecontroleerd,
-                  {{ childDetails[item.id].counts.wrong ?? 0 }} onjuist,
-                  {{ childDetails[item.id].counts.stale }} verouderd,
-                  {{ childDetails[item.id].counts.failed }} mislukt,
-                  {{ childDetails[item.id].counts.pending }} nog niet gecontroleerd.
+                  {{ childOf(item.id).counts.hits }} samenvattingen om na te kijken,
+                  {{ childOf(item.id).counts.ready }} gecontroleerd,
+                  {{ childOf(item.id).counts.wrong ?? 0 }} onjuist,
+                  {{ childOf(item.id).counts.stale }} verouderd,
+                  {{ childOf(item.id).counts.failed }} mislukt,
+                  {{ childOf(item.id).counts.pending }} nog niet gecontroleerd.
                 </p>
 
                 <div class="flex flex-wrap items-end gap-3">
@@ -1063,7 +1082,7 @@ useSeoMeta({
                     class="w-40"
                   >
                     <UInput
-                      v-model="drafts[item.id].limit"
+                      v-model="draftOf(item.id).limit"
                       class="w-full"
                       inputmode="numeric"
                       placeholder="Alle resterende"
@@ -1073,7 +1092,7 @@ useSeoMeta({
                     :label="item.kind === 'check' ? 'Controle uitvoeren' : 'Samenvatting maken'"
                     icon="i-lucide-sparkles"
                     :loading="runningId === item.id"
-                    :disabled="saving || running || childDetails[item.id].counts.hits === 0"
+                    :disabled="saving || running || childOf(item.id).counts.hits === 0"
                     @click="runChild(item.id)"
                   />
                 </div>
@@ -1107,10 +1126,10 @@ useSeoMeta({
                 </UFormField>
 
                 <UEmpty
-                  v-if="childDetails[item.id].rows.length === 0"
+                  v-if="childOf(item.id).rows.length === 0"
                   icon="i-lucide-search"
-                  :title="item.kind === 'check' ? 'Geen onjuiste samenvattingen' : (childDetails[item.id].source === 'document' ? 'Geen opgeslagen tekst' : 'Geen fragmenten')"
-                  :description="item.kind === 'check' ? 'Voer de controle uit om onjuiste samenvattingen te zien.' : (childDetails[item.id].source === 'document' ? 'Er is nog geen tekst voor dit document.' : 'Zoek eerst de gekozen tekstfragmenten.')"
+                  :title="item.kind === 'check' ? 'Geen onjuiste samenvattingen' : (childOf(item.id).source === 'document' ? 'Geen opgeslagen tekst' : 'Geen fragmenten')"
+                  :description="item.kind === 'check' ? 'Voer de controle uit om onjuiste samenvattingen te zien.' : (childOf(item.id).source === 'document' ? 'Er is nog geen tekst voor dit document.' : 'Zoek eerst de gekozen tekstfragmenten.')"
                 />
 
                 <div
@@ -1129,7 +1148,7 @@ useSeoMeta({
                         >{{ stateLabel(asFinding(row)) }}</span>
                       </p>
                       <p class="text-sm text-muted">
-                        {{ materialLabel(childDetails[item.id], row) }} · {{ CHANNEL_LABELS[row.channel] }}
+                        {{ materialLabel(childOf(item.id), row) }} · {{ CHANNEL_LABELS[row.channel] }}
                         <span v-if="row.model"> · {{ row.model }}</span>
                       </p>
                     </div>
@@ -1278,7 +1297,7 @@ useSeoMeta({
                   class="min-w-56"
                 >
                   <USelect
-                    v-model="newCheckReviewsId"
+                    v-model.nullable="newCheckReviewsId"
                     :items="summaryChoices"
                     value-key="value"
                     label-key="label"
